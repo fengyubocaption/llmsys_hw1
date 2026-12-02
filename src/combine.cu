@@ -259,7 +259,6 @@ __global__ void mapKernel(
   int in_index[MAX_DIMS];
 
   /// BEGIN HW1_1
-  /// TODO
   // 提示
   // 1. 算出当前线程负责的输出元素序号。
   // 2. 根据 out_shape 把该序号换算成多维下标 out_index。
@@ -268,7 +267,18 @@ __global__ void mapKernel(
   // 5. 用 out_index 和 out_strides 计算输出元素的存储偏移。
   // 6. 对输入元素应用一元函数，把结果写入 out。
 
-  assert(false && "Not Implemented");
+  const int ordinal = blockIdx.x * blockDim.x + threadIdx.x;
+  if (ordinal >= out_size)
+  {
+    return;
+  }
+
+  to_index(ordinal, out_shape, out_index, shape_size);
+  broadcast_index(out_index, out_shape, in_shape, in_index, shape_size, shape_size);
+
+  const int in_position = index_to_position(in_index, in_strides, shape_size);
+  const int out_position = index_to_position(out_index, out_strides, shape_size);
+  out[out_position] = fn(fn_id, in_storage[in_position]);
   /// END HW1_1
 }
 
