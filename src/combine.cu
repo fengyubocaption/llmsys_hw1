@@ -148,15 +148,15 @@ __device__ float fn(int fn_id, float x, float y = 0)
 __device__ int index_to_position(const int *index, const int *strides, int num_dims)
 {
   /**
-   * Converts a multidimensional tensor index into a single-dimensional position in storage
-   * based on strides.
-   * Args:
-   *    index: index tuple of ints
-   *    strides: tensor strides
-   *    num_dims: number of dimensions in the tensor, e.g. shape/strides of [2, 3, 4] has 3 dimensions
+   * 根据步幅（stride），把张量的多维下标换算成一维存储偏移。
+   * 偏移以元素个数为单位。
+   * 参数
+   *    index 为由整数组成的多维下标。
+   *    strides 为张量各维度的步幅。
+   *    num_dims 为张量的维数。例如，形状为 [2, 3, 4] 的张量有 3 个维度。
    *
-   * Returns:
-   *    int - position in storage
+   * 返回值
+   *    一维存储中的偏移，类型为 int。
    */
   int position = 0;
   for (int i = 0; i < num_dims; ++i)
@@ -169,16 +169,16 @@ __device__ int index_to_position(const int *index, const int *strides, int num_d
 __device__ void to_index(int ordinal, const int *shape, int *out_index, int num_dims)
 {
   /**
-   * Convert an ordinal to an index in the shape. Should ensure that enumerating position 0 ... size of
-   * a tensor produces every index exactly once. It may not be the inverse of index_to_position.
-   * Args:
-   *    ordinal: ordinal position to convert
-   *    shape: tensor shape
-   *    out_index: return index corresponding to position
-   *    num_dims: number of dimensions in the tensor
+   * 根据形状把逻辑序号换算成多维下标。依次枚举 0 到元素总数减 1，
+   * 会恰好得到每个下标一次。实际存储布局可能使它与 index_to_position 互不为逆。
+   * 参数
+   *    ordinal 为要转换的逻辑序号。
+   *    shape 为张量的形状。
+   *    out_index 用于接收转换后的多维下标。
+   *    num_dims 为张量的维数。
    *
-   * Returns:
-   *    None (Fills in out_index)
+   * 返回值
+   *    无。结果写入 out_index。
    */
   int cur_ord = ordinal;
   for (int i = num_dims - 1; i >= 0; --i)
@@ -192,20 +192,20 @@ __device__ void to_index(int ordinal, const int *shape, int *out_index, int num_
 __device__ void broadcast_index(const int *big_index, const int *big_shape, const int *shape, int *out_index, int num_dims_big, int num_dims)
 {
   /**
-   * Convert a big_index into big_shape to a smaller out_index into shape following broadcasting rules.
-   * In this case it may be larger or with more dimensions than the shape given.
-   * Additional dimensions may need to be mapped to 0 or removed.
+   * 按照广播规则，把大张量中的下标 big_index 映射到小张量中的下标 out_index。
+   * 两个形状按末尾维度对齐，忽略大张量多出的前导维度。
+   * 小张量中长度为 1 的维度始终取下标 0。
    *
-   * Args:
-   *    big_index: multidimensional index of bigger tensor
-   *    big_shape: tensor shape of bigger tensor
-   *    shape: tensor shape of smaller tensor
-   *    out_index: multidimensional index of smaller tensor
-   *    num_dims_big: number of dimensions in bigger tensor
-   *    num_dims: number of dimensions in smaller tensor
+   * 参数
+   *    big_index 为大张量的多维下标。
+   *    big_shape 为大张量的形状。
+   *    shape 为小张量的形状。
+   *    out_index 用于接收小张量的多维下标。
+   *    num_dims_big 为大张量的维数。
+   *    num_dims 为小张量的维数。
    *
-   * Returns:
-   *    None (Fills in out_index)
+   * 返回值
+   *    无。结果写入 out_index。
    */
   for (int i = 0; i < num_dims; ++i)
   {
@@ -232,27 +232,27 @@ __global__ void mapKernel(
     int fn_id)
 {
   /**
-   * Map function. Apply a unary function to each element of the input array and store the result in the output array.
-   * Optimization: Parallelize over the elements of the output array.
+   * Map 操作将同一个一元函数应用到输入的每个元素，并把结果写入输出。
+   * 并行化方式是让每个线程负责一个输出元素。
    *
-   * You may find the following functions useful:
-   * - index_to_position: converts an index to a position in a compact array
-   * - to_index: converts a position to an index in a multidimensional array
-   * - broadcast_index: converts an index in a smaller array to an index in a larger array
+   * 可以用到以下辅助函数。
+   * - index_to_position 根据步幅把多维下标换算成一维存储偏移。
+   * - to_index 根据张量形状把逻辑序号换算成多维下标。
+   * - broadcast_index 按照广播规则把输出下标映射到输入下标。
    *
-   * Args:
-   *  out: compact 1D array of size out_size to write the output to
-   *  out_shape: shape of the output array
-   *  out_strides: strides of the output array
-   *  out_size: size of the output array
-   *  in_storage: compact 1D array of size in_size
-   *  in_shape: shape of the input array
-   *  in_strides: strides of the input array
-   *  shape_size: number of dimensions in the input and output arrays, assume dimensions are the same
-   *  fn_id: id of the function to apply to each element of the input array
+   * 参数
+   *  out 为存放结果的一维连续缓冲区，长度为 out_size。
+   *  out_shape 为输出张量的形状。
+   *  out_strides 为输出张量各维度的步幅。
+   *  out_size 为输出张量的元素总数。
+   *  in_storage 为存放输入的一维连续缓冲区，长度为 in_size。
+   *  in_shape 为输入张量的形状。
+   *  in_strides 为输入张量各维度的步幅。
+   *  shape_size 为输入和输出张量的维数，这里假设两者维数相同。
+   *  fn_id 为要应用到输入元素的一元函数编号。
    *
-   * Returns:
-   *  None (Fills in out array)
+   * 返回值
+   *  无。结果写入 out。
    */
 
   int out_index[MAX_DIMS];
@@ -260,13 +260,13 @@ __global__ void mapKernel(
 
   /// BEGIN HW1_1
   /// TODO
-  // Hints:
-  // 1. Compute the position in the output array that this thread will write to
-  // 2. Convert the position to the out_index according to out_shape
-  // 3. Broadcast the out_index to the in_index according to in_shape (optional in some cases)
-  // 4. Calculate the position of element in in_array according to in_index and in_strides
-  // 5. Calculate the position of element in out_array according to out_index and out_strides
-  // 6. Apply the unary function to the input element and write the output to the out memory
+  // 提示
+  // 1. 算出当前线程负责的输出元素序号。
+  // 2. 根据 out_shape 把该序号换算成多维下标 out_index。
+  // 3. 根据 in_shape 和广播规则，将 out_index 映射为 in_index（某些情况下可省略）。
+  // 4. 用 in_index 和 in_strides 计算输入元素的存储偏移。
+  // 5. 用 out_index 和 out_strides 计算输出元素的存储偏移。
+  // 6. 对输入元素应用一元函数，把结果写入 out。
 
   assert(false && "Not Implemented");
   /// END HW1_1
@@ -289,33 +289,33 @@ __global__ void zipKernel(
     int fn_id)
 {
   /**
-   * Zip function. Apply a binary function to elements of the input array a & b and store the result in the output array.
-   * Optimization: Parallelize over the elements of the output array.
+   * Zip 操作将一个二元函数应用到输入 a 和 b 的对应元素上，并把结果写入输出。
+   * 并行化方式是让每个线程负责一个输出元素。
    *
-   * You may find the following functions useful:
-   * - index_to_position: converts an index to a position in a compact array
-   * - to_index: converts a position to an index in a multidimensional array
-   * - broadcast_index: converts an index in a smaller array to an index in a larger array
+   * 可以用到以下辅助函数。
+   * - index_to_position 根据步幅把多维下标换算成一维存储偏移。
+   * - to_index 根据张量形状把逻辑序号换算成多维下标。
+   * - broadcast_index 按照广播规则把输出下标映射到各个输入的下标。
    *
-   * Args:
-   *  out: compact 1D array of size out_size to write the output to
-   *  out_shape: shape of the output array
-   *  out_strides: strides of the output array
-   *  out_size: size of the output array
-   *  out_shape_size: number of dimensions in the output array
-   *  a_storage: compact 1D array of size in_size
-   *  a_shape: shape of the input array
-   *  a_strides: strides of the input array
-   *  a_shape_size: number of dimensions in the input array
-   *  b_storage: compact 1D array of size in_size
-   *  b_shape: shape of the input array
-   *  b_strides: strides of the input array
-   *  b_shape_size: number of dimensions in the input array
-   *  fn_id: id of the function to apply to each element of the a & b array
+   * 参数
+   *  out 为存放结果的一维连续缓冲区，长度为 out_size。
+   *  out_shape 为输出张量的形状。
+   *  out_strides 为输出张量各维度的步幅。
+   *  out_size 为输出张量的元素总数。
+   *  out_shape_size 为输出张量的维数。
+   *  a_storage 为存放输入 a 的一维连续缓冲区。
+   *  a_shape 为输入 a 的形状。
+   *  a_strides 为输入 a 各维度的步幅。
+   *  a_shape_size 为输入 a 的维数。
+   *  b_storage 为存放输入 b 的一维连续缓冲区。
+   *  b_shape 为输入 b 的形状。
+   *  b_strides 为输入 b 各维度的步幅。
+   *  b_shape_size 为输入 b 的维数。
+   *  fn_id 为要应用到 a 和 b 对应元素上的二元函数编号。
    *
    *
-   * Returns:
-   *  None (Fills in out array)
+   * 返回值
+   *  无。结果写入 out。
    */
 
   int out_index[MAX_DIMS];
@@ -324,15 +324,15 @@ __global__ void zipKernel(
 
   /// BEGIN HW1_2
   /// TODO
-  // Hints:
-  // 1. Compute the position in the output array that this thread will write to
-  // 2. Convert the position to the out_index according to out_shape
-  // 3. Calculate the position of element in out_array according to out_index and out_strides
-  // 4. Broadcast the out_index to the a_index according to a_shape
-  // 5. Calculate the position of element in a_array according to a_index and a_strides
-  // 6. Broadcast the out_index to the b_index according to b_shape
-  // 7.Calculate the position of element in b_array according to b_index and b_strides
-  // 8. Apply the binary function to the input elements in a_array & b_array and write the output to the out memory
+  // 提示
+  // 1. 算出当前线程负责的输出元素序号。
+  // 2. 根据 out_shape 把该序号换算成多维下标 out_index。
+  // 3. 用 out_index 和 out_strides 计算输出元素的存储偏移。
+  // 4. 根据 a_shape 和广播规则，将 out_index 映射为 a_index。
+  // 5. 用 a_index 和 a_strides 计算输入 a 中元素的存储偏移。
+  // 6. 根据 b_shape 和广播规则，将 out_index 映射为 b_index。
+  // 7. 用 b_index 和 b_strides 计算输入 b 中元素的存储偏移。
+  // 8. 对 a 和 b 的对应元素应用二元函数，把结果写入 out。
 
   assert(false && "Not Implemented");
   /// END HW1_2
@@ -352,43 +352,43 @@ __global__ void reduceKernel(
     int fn_id)
 {
   /**
-   * Reduce function. Apply a reduce function to elements of the input array a and store the result in the output array.
-   * Optimization:
-   * Parallelize over the reduction operation. Each kernel performs one reduction.
-   * e.g. a = [[1, 2, 3], [4, 5, 6]], kernel0 computes reduce([1, 2, 3]), kernel1 computes reduce([4, 5, 6]).
+   * Reduce 操作沿指定维度合并输入 a 中的元素，并把结果写入输出。
+   * 并行化方式
+   * 各个输出元素对应的归约可以并行计算。
+   * 例如，a = [[1, 2, 3], [4, 5, 6]]，可以分别计算 reduce([1, 2, 3]) 和 reduce([4, 5, 6])。
    *
-   * You may find the following functions useful:
-   * - index_to_position: converts an index to a position in a compact array
-   * - to_index: converts a position to an index in a multidimensional array
+   * 可以用到以下辅助函数。
+   * - index_to_position 根据步幅把多维下标换算成一维存储偏移。
+   * - to_index 根据张量形状把逻辑序号换算成多维下标。
    *
-   * Args:
-   *  out: compact 1D array of size out_size to write the output to
-   *  out_shape: shape of the output array
-   *  out_strides: strides of the output array
-   *  out_size: size of the output array
-   *  a_storage: compact 1D array of size in_size
-   *  a_shape: shape of the input array
-   *  a_strides: strides of the input array
-   *  reduce_dim: dimension to reduce on
-   *  reduce_value: initial value for the reduction
-   *  shape_size: number of dimensions in the input & output array, assert dimensions are the same
-   *  fn_id: id of the reduce function, currently only support add, multiply, and max
+   * 参数
+   *  out 为存放结果的一维连续缓冲区，长度为 out_size。
+   *  out_shape 为输出张量的形状。
+   *  out_strides 为输出张量各维度的步幅。
+   *  out_size 为输出张量的元素总数。
+   *  a_storage 为存放输入 a 的一维连续缓冲区。
+   *  a_shape 为输入 a 的形状。
+   *  a_strides 为输入 a 各维度的步幅。
+   *  reduce_dim 为执行归约的维度。
+   *  reduce_value 为归约的初始值。
+   *  shape_size 为输入和输出张量的维数，要求两者维数相同。
+   *  fn_id 为归约函数编号，目前只支持求和、求积和求最大值。
    *
    *
-   * Returns:
-   *  None (Fills in out array)
+   * 返回值
+   *  无。结果写入 out。
    */
 
-  // __shared__ double cache[BLOCK_DIM]; // Uncomment this line if you want to use shared memory to store partial results
+  // __shared__ double cache[BLOCK_DIM]; // 如需用共享内存存放中间结果，可以取消本行注释。
   int out_index[MAX_DIMS];
 
   /// BEGIN HW1_3
   /// TODO
-  // 1. Define the position of the output element that this thread or this block will write to
-  // 2. Convert the out_pos to the out_index according to out_shape
-  // 3. Initialize the reduce_value to the output element
-  // 4. Iterate over the reduce_dim dimension of the input array to compute the reduced value
-  // 5. Write the reduced value to out memory
+  // 1. 确定当前线程或 Block 负责的输出元素序号。
+  // 2. 根据 out_shape 把 out_pos 换算成多维下标 out_index。
+  // 3. 用 reduce_value 初始化该输出元素的归约结果。
+  // 4. 沿输入张量的 reduce_dim 维度遍历元素，计算归约结果。
+  // 5. 把归约结果写入 out。
 
   assert(false && "Not Implemented");
   /// END HW1_3
@@ -406,49 +406,49 @@ __global__ void MatrixMultiplyKernel(
     const int *b_strides)
 {
   /**
-   * Multiply two (compact) matrices into an output (also comapct) matrix. Matrix a and b are both in a batch
-   * format, with shape [batch_size, m, n], [batch_size, n, p].
-   * Requirements:
-   * - All data must be first moved to shared memory.
-   * - Only read each cell in a and b once.
-   * - Only write to global memory once per kernel.
-   * There is guarantee that a_shape[0] == b_shape[0], a_shape[2] == b_shape[1],
-   * and out_shape[0] == a_shape[0], out_shape[1] == a_shape[1], out_shape[2] == b_shape[2].
+   * 将两个紧凑存储的矩阵相乘，结果也按紧凑布局存储。输入 a 和 b 按批次组织，
+   * 形状分别为 [batch_size, m, n] 和 [batch_size, n, p]。
+   * 要求
+   * - 先把数据搬入共享内存。
+   * - a 和 b 的每个元素只读取一次。
+   * - 每个核函数只向全局内存写入一次。
+   * 保证 a_shape[0] == b_shape[0]、a_shape[2] == b_shape[1]，
+   * 且 out_shape[0] == a_shape[0]、out_shape[1] == a_shape[1]、out_shape[2] == b_shape[2]。
    *
-   * Args:
-   *   out: compact 1D array of size batch_size x m x p to write the output to
-   *   out_shape: shape of the output array
-   *   out_strides: strides of the output array
-   *   a_storage: compact 1D array of size batch_size x m x n
-   *   a_shape: shape of the a array
-   *   a_strides: strides of the a array
-   *   b_storage: compact 1D array of size batch_size x n x p
-   *   b_shape: shape of the b array
-   *   b_strides: strides of the b array
+   * 参数
+   *   out 为存放结果的一维连续缓冲区，长度为 batch_size × m × p。
+   *   out_shape 为输出张量的形状。
+   *   out_strides 为输出张量各维度的步幅。
+   *   a_storage 为存放输入 a 的一维连续缓冲区，长度为 batch_size × m × n。
+   *   a_shape 为输入 a 的形状。
+   *   a_strides 为输入 a 各维度的步幅。
+   *   b_storage 为存放输入 b 的一维连续缓冲区，长度为 batch_size × n × p。
+   *   b_shape 为输入 b 的形状。
+   *   b_strides 为输入 b 各维度的步幅。
    *
-   * Returns:
-   *   None (Fills in out array)
+   * 返回值
+   *   无。结果写入 out。
    */
 
   __shared__ float a_shared[TILE][TILE];
   __shared__ float b_shared[TILE][TILE];
 
-  // In each block, we will compute a batch of the output matrix
-  // All the threads in the block will work together to compute this batch
+  // 每个 Block 负责某个批次中的一部分输出矩阵。
+  // 块内所有线程协作计算这部分输出。
   int batch = blockIdx.z;
   int a_batch_stride = a_shape[0] > 1 ? a_strides[0] : 0;
   int b_batch_stride = b_shape[0] > 1 ? b_strides[0] : 0;
 
   /// BEGIN HW1_4
   /// TODO
-  // Hints:
-  // 1. Compute the row and column of the output matrix this block will compute
-  // 2. Compute the position in the output array that this thread will write to
-  // 3. Iterate over tiles of the two input matrices, read the data into shared memory
-  // 4. Synchronize to make sure the data is available to all threads
-  // 5. Compute the output tile for this thread block
-  // 6. Synchronize to make sure all threads are done computing the output tile for (row, col)
-  // 7. Write the output to global memory
+  // 提示
+  // 1. 算出当前 Block 负责的输出矩阵位置的行号和列号。
+  // 2. 算出当前线程将写入的输出位置。
+  // 3. 依次遍历两个输入矩阵的分块，把数据读入共享内存。
+  // 4. 同步块内线程，确保所有线程都可以读取已经装入共享内存的数据。
+  // 5. 计算当前线程块负责的输出分块。
+  // 6. 同步块内线程，确保所有线程都已完成 (row, col) 对应输出分块的计算。
+  // 7. 把结果写入全局内存。
 
   assert(false && "Not Implemented");
   /// END HW1_4
@@ -471,7 +471,7 @@ extern "C"
   {
     int n = a_shape[2];
 
-    // Allocate device memory
+    // 在 GPU 上分配显存。
     float *d_out, *d_a, *d_b;
     cudaMalloc(&d_a, batch * m * n * sizeof(float));
     cudaMalloc(&d_b, batch * n * p * sizeof(float));
@@ -485,7 +485,7 @@ extern "C"
     cudaMalloc(&d_b_shape, 3 * sizeof(int));
     cudaMalloc(&d_b_strides, 3 * sizeof(int));
 
-    // Copy data to the device
+    // 把数据从 CPU 内存复制到 GPU 显存。
     cudaMemcpy(d_a, a_storage, batch * m * n * sizeof(float), cudaMemcpyHostToDevice);
     cudaMemcpy(d_b, b_storage, batch * n * p * sizeof(float), cudaMemcpyHostToDevice);
     cudaMemcpy(d_out_shape, out_shape, 3 * sizeof(int), cudaMemcpyHostToDevice);
@@ -496,17 +496,17 @@ extern "C"
     cudaMemcpy(d_b_strides, b_strides, 3 * sizeof(int), cudaMemcpyHostToDevice);
 
     int threadsPerBlock = 32;
-    dim3 blockDims(threadsPerBlock, threadsPerBlock, 1); // Adjust these values based on your specific requirements
+    dim3 blockDims(threadsPerBlock, threadsPerBlock, 1); // 根据实际需求调整这些值。
     dim3 gridDims((m + threadsPerBlock - 1) / threadsPerBlock, (p + threadsPerBlock - 1) / threadsPerBlock, batch);
     MatrixMultiplyKernel<<<gridDims, blockDims>>>(
         d_out, d_out_shape, d_out_strides, d_a, d_a_shape, d_a_strides, d_b, d_b_shape, d_b_strides);
 
-    // Copy back to the host
+    // 把计算结果复制回 CPU 内存。
     cudaMemcpy(out, d_out, batch * m * p * sizeof(float), cudaMemcpyDeviceToHost);
 
     cudaDeviceSynchronize();
 
-    // Check CUDA execution
+    // 检查 CUDA 执行是否出错。
     cudaError_t err = cudaGetLastError();
     if (err != cudaSuccess)
     {
@@ -514,7 +514,7 @@ extern "C"
       exit(EXIT_FAILURE);
     }
 
-    // Free memory on device
+    // 释放 GPU 显存。
     cudaFree(d_a);
     cudaFree(d_b);
     cudaFree(d_out);
@@ -539,7 +539,7 @@ extern "C"
       int fn_id)
   {
     float *d_out, *d_in;
-    // Allocate device memory
+    // 在 GPU 上分配显存。
     cudaMalloc(&d_out, out_size * sizeof(float));
     cudaMalloc(&d_in, in_size * sizeof(float));
 
@@ -549,7 +549,7 @@ extern "C"
     cudaMalloc(&d_in_shape, shape_size * sizeof(int));
     cudaMalloc(&d_in_strides, shape_size * sizeof(int));
 
-    // Copy data from CPU(host) to GPU(device)
+    // 把数据从主机端（CPU）复制到设备端（GPU）。
     cudaMemcpy(d_in, in_storage, in_size * sizeof(float), cudaMemcpyHostToDevice);
     cudaMemcpy(d_out_shape, out_shape, shape_size * sizeof(int), cudaMemcpyHostToDevice);
     cudaMemcpy(d_out_strides, out_strides, shape_size * sizeof(int), cudaMemcpyHostToDevice);
@@ -563,11 +563,11 @@ extern "C"
         d_in, d_in_shape, d_in_strides,
         shape_size, fn_id);
 
-    // Copy back to the host
+    // 把计算结果复制回 CPU 内存。
     cudaMemcpy(out, d_out, out_size * sizeof(float), cudaMemcpyDeviceToHost);
     cudaDeviceSynchronize();
 
-    // Check CUDA execution
+    // 检查 CUDA 执行是否出错。
     cudaError_t err = cudaGetLastError();
     if (err != cudaSuccess)
     {
@@ -575,7 +575,7 @@ extern "C"
       exit(EXIT_FAILURE);
     }
 
-    // Free memory on device
+    // 释放 GPU 显存。
     cudaFree(d_in);
     cudaFree(d_out);
     cudaFree(d_out_shape);
@@ -602,7 +602,7 @@ extern "C"
       int b_shape_size,
       int fn_id)
   {
-    // Allocate device memory
+    // 在 GPU 上分配显存。
     float *d_out, *d_a, *d_b;
     cudaMalloc(&d_a, a_size * sizeof(float));
     cudaMalloc(&d_b, b_size * sizeof(float));
@@ -616,7 +616,7 @@ extern "C"
     cudaMalloc(&d_b_shape, b_shape_size * sizeof(int));
     cudaMalloc(&d_b_strides, b_shape_size * sizeof(int));
 
-    // Copy data to the device
+    // 把数据从 CPU 内存复制到 GPU 显存。
     cudaMemcpy(d_a, a_storage, a_size * sizeof(float), cudaMemcpyHostToDevice);
     cudaMemcpy(d_b, b_storage, b_size * sizeof(float), cudaMemcpyHostToDevice);
     cudaMemcpy(d_out_shape, out_shape, out_shape_size * sizeof(int), cudaMemcpyHostToDevice);
@@ -626,7 +626,7 @@ extern "C"
     cudaMemcpy(d_b_shape, b_shape, b_shape_size * sizeof(int), cudaMemcpyHostToDevice);
     cudaMemcpy(d_b_strides, b_strides, b_shape_size * sizeof(int), cudaMemcpyHostToDevice);
 
-    // Launch kernel
+    // 启动 CUDA 核函数。
     int threadsPerBlock = 32;
     int blocksPerGrid = (out_size + threadsPerBlock - 1) / threadsPerBlock;
     zipKernel<<<blocksPerGrid, threadsPerBlock>>>(
@@ -635,11 +635,11 @@ extern "C"
         d_b, d_b_shape, d_b_strides, b_shape_size,
         fn_id);
 
-    // Copy back to the host
+    // 把计算结果复制回 CPU 内存。
     cudaMemcpy(out, d_out, out_size * sizeof(float), cudaMemcpyDeviceToHost);
     cudaDeviceSynchronize();
 
-    // Check CUDA execution
+    // 检查 CUDA 执行是否出错。
     cudaError_t err = cudaGetLastError();
     if (err != cudaSuccess)
     {
@@ -647,7 +647,7 @@ extern "C"
       exit(EXIT_FAILURE);
     }
 
-    // Free memory on device
+    // 释放 GPU 显存。
     cudaFree(d_a);
     cudaFree(d_b);
     cudaFree(d_out);
@@ -672,7 +672,7 @@ extern "C"
       int shape_size,
       int fn_id)
   {
-    // Allocate device memory
+    // 在 GPU 上分配显存。
     int a_size = out_size * a_shape[reduce_dim];
     float *d_out, *d_a;
     cudaMalloc(&d_out, out_size * sizeof(float));
@@ -684,14 +684,14 @@ extern "C"
     cudaMalloc(&d_a_shape, shape_size * sizeof(int));
     cudaMalloc(&d_a_strides, shape_size * sizeof(int));
 
-    // Copy data to the device
+    // 把数据从 CPU 内存复制到 GPU 显存。
     cudaMemcpy(d_a, a_storage, a_size * sizeof(float), cudaMemcpyHostToDevice);
     cudaMemcpy(d_out_shape, out_shape, shape_size * sizeof(int), cudaMemcpyHostToDevice);
     cudaMemcpy(d_out_strides, out_strides, shape_size * sizeof(int), cudaMemcpyHostToDevice);
     cudaMemcpy(d_a_shape, a_shape, shape_size * sizeof(int), cudaMemcpyHostToDevice);
     cudaMemcpy(d_a_strides, a_strides, shape_size * sizeof(int), cudaMemcpyHostToDevice);
 
-    // Launch kernel
+    // 启动 CUDA 核函数。
     int threadsPerBlock = 32;
     int blocksPerGrid = (out_size + threadsPerBlock - 1) / threadsPerBlock;
     reduceKernel<<<blocksPerGrid, threadsPerBlock>>>(
@@ -699,11 +699,11 @@ extern "C"
         d_a, d_a_shape, d_a_strides,
         reduce_dim, reduce_value, shape_size, fn_id);
 
-    // Copy back to the host
+    // 把计算结果复制回 CPU 内存。
     cudaMemcpy(out, d_out, out_size * sizeof(float), cudaMemcpyDeviceToHost);
     cudaDeviceSynchronize();
 
-    // Check CUDA execution
+    // 检查 CUDA 执行是否出错。
     cudaError_t err = cudaGetLastError();
     if (err != cudaSuccess)
     {
@@ -711,7 +711,7 @@ extern "C"
       exit(EXIT_FAILURE);
     }
 
-    // Free memory on device
+    // 释放 GPU 显存。
     cudaFree(d_a);
     cudaFree(d_out);
     cudaFree(d_out_shape);
