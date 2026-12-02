@@ -261,24 +261,27 @@ __global__ void mapKernel(
   /// BEGIN HW1_1
   // 提示
   // 1. 算出当前线程负责的输出元素序号。
-  // 2. 根据 out_shape 把该序号换算成多维下标 out_index。
-  // 3. 根据 in_shape 和广播规则，将 out_index 映射为 in_index（某些情况下可省略）。
-  // 4. 用 in_index 和 in_strides 计算输入元素的存储偏移。
-  // 5. 用 out_index 和 out_strides 计算输出元素的存储偏移。
-  // 6. 对输入元素应用一元函数，把结果写入 out。
-
   const int ordinal = blockIdx.x * blockDim.x + threadIdx.x;
+
+  // 2. 根据 out_shape 把该序号换算成多维下标 out_index。
+  to_index(ordinal, out_shape, out_index, shape_size);
+
+  // 3. 根据 in_shape 和广播规则，将 out_index 映射为 in_index（某些情况下可省略）。
+  broadcast_index(out_index, out_shape, in_shape, in_index, shape_size, shape_size);
+
+  // 4. 用 in_index 和 in_strides 计算输入元素的存储偏移。
+  const int in_position = index_to_position(in_index, in_strides, shape_size);
+
+  // 5. 用 out_index 和 out_strides 计算输出元素的存储偏移。
+  const int out_position = index_to_position(out_index, out_strides, shape_size);
+
+  // 6. 对输入元素应用一元函数，把结果写入 out。
+  out[out_position] = fn(fn_id, in_storage[in_position]);
+  
   if (ordinal >= out_size)
   {
     return;
   }
-
-  to_index(ordinal, out_shape, out_index, shape_size);
-  broadcast_index(out_index, out_shape, in_shape, in_index, shape_size, shape_size);
-
-  const int in_position = index_to_position(in_index, in_strides, shape_size);
-  const int out_position = index_to_position(out_index, out_strides, shape_size);
-  out[out_position] = fn(fn_id, in_storage[in_position]);
   /// END HW1_1
 }
 
