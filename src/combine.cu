@@ -339,15 +339,33 @@ __global__ void zipKernel(
   /// TODO
   // 提示
   // 1. 算出当前线程负责的输出元素序号。
-  // 2. 根据 out_shape 把该序号换算成多维下标 out_index。
-  // 3. 用 out_index 和 out_strides 计算输出元素的存储偏移。
-  // 4. 根据 a_shape 和广播规则，将 out_index 映射为 a_index。
-  // 5. 用 a_index 和 a_strides 计算输入 a 中元素的存储偏移。
-  // 6. 根据 b_shape 和广播规则，将 out_index 映射为 b_index。
-  // 7. 用 b_index 和 b_strides 计算输入 b 中元素的存储偏移。
-  // 8. 对 a 和 b 的对应元素应用二元函数，把结果写入 out。
+  const int ordinal = blockIdx.x * blockDim.x + threadIdx.x;
 
-  assert(false && "Not Implemented");
+  // 2. 根据 out_shape 把该序号换算成多维下标 out_index。
+  to_index(ordinal, out_shape, out_index, shape_size);
+
+  // 3. 用 out_index 和 out_strides 计算输出元素的存储偏移。
+  const int out_position = index_to_position(out_index, out_strides, shape_size);
+
+  // 4. 根据 a_shape 和广播规则，将 out_index 映射为 a_index。
+  broadcast_index(out_index, out_shape, a_shape, a_index, shape_size, a_shape_size);
+
+  // 5. 用 a_index 和 a_strides 计算输入 a 中元素的存储偏移。
+  const int a_position = index_to_position(a_index, a_strides, a_shape_size);
+
+  // 6. 根据 b_shape 和广播规则，将 out_index 映射为 b_index。
+  broadcast_index(out_index, out_shape, b_shape, b_index, shape_size, b_shape_size);
+
+  // 7. 用 b_index 和 b_strides 计算输入 b 中元素的存储偏移。
+  const int b_position = index_to_position(b_index, b_strides, b_shape_size);
+
+  // 8. 对 a 和 b 的对应元素应用二元函数，把结果写入 out。
+  out[out_position] = fn(fn_id, a_storage[a_position], b_storage[b_position]);
+  
+  if (ordinal >= out_size)
+  {
+    return;
+  }
   /// END HW1_2
 }
 
