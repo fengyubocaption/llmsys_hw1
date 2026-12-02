@@ -126,17 +126,19 @@ class CudaKernelOps(TensorOps):
             # 1. 调用 CUDA 共享库中的 tensorZip。
             lib.tensorZip(
                 out._tensor._storage,
-                out._tensor.shape,
-                out._tensor.strides,
+                out._tensor.shape.astype(np.int32),
+                out._tensor.strides.astype(np.int32),
                 out._tensor.size,
                 len(out._tensor.shape),
                 a._tensor._storage,
-                a._tensor.shape,
-                a._tensor.strides,
+                a._tensor.shape.astype(np.int32),
+                a._tensor.strides.astype(np.int32),
+                a._tensor.size,
                 len(a._tensor.shape),
                 b._tensor._storage,
-                b._tensor.shape,
-                b._tensor.strides,
+                b._tensor.shape.astype(np.int32),
+                b._tensor.strides.astype(np.int32),
+                b._tensor.size,
                 len(b._tensor.shape),
                 fn_id
             )
