@@ -262,6 +262,10 @@ __global__ void mapKernel(
   // 提示
   // 1. 算出当前线程负责的输出元素序号。
   const int ordinal = blockIdx.x * blockDim.x + threadIdx.x;
+  if (ordinal >= out_size)
+  {
+    return;
+  }
 
   // 2. 根据 out_shape 把该序号换算成多维下标 out_index。
   to_index(ordinal, out_shape, out_index, shape_size);
@@ -278,10 +282,6 @@ __global__ void mapKernel(
   // 6. 对输入元素应用一元函数，把结果写入 out。
   out[out_position] = fn(fn_id, in_storage[in_position]);
   
-  if (ordinal >= out_size)
-  {
-    return;
-  }
   /// END HW1_1
 }
 
@@ -340,6 +340,10 @@ __global__ void zipKernel(
   // 提示
   // 1. 算出当前线程负责的输出元素序号。
   const int ordinal = blockIdx.x * blockDim.x + threadIdx.x;
+  if (ordinal >= out_size)
+  {
+    return;
+  }
 
   // 2. 根据 out_shape 把该序号换算成多维下标 out_index。
   to_index(ordinal, out_shape, out_index, shape_size);
@@ -410,18 +414,54 @@ __global__ void reduceKernel(
    *  无。结果写入 out。
    */
 
-  // __shared__ double cache[BLOCK_DIM]; // 如需用共享内存存放中间结果，可以取消本行注释。
+  __shared__ double cache[BLOCK_DIM]; // 如需用共享内存存放中间结果，可以取消本行注释。
   int out_index[MAX_DIMS];
 
   /// BEGIN HW1_3
-  /// TODO
-  // 1. 确定当前线程或 Block 负责的输出元素序号。
-  // 2. 根据 out_shape 把 out_pos 换算成多维下标 out_index。
-  // 3. 用 reduce_value 初始化该输出元素的归约结果。
-  // 4. 沿输入张量的 reduce_dim 维度遍历元素，计算归约结果。
-  // 5. 把归约结果写入 out。
+  const int ordinal = blockIdx.x;
+  const int tid = threadIdx.x;
+  const int threads = blockDim.x;
 
-  assert(false && "Not Implemented");
+  to_index(ordinal, out_shape, out_index, shape_size);
+  const int input_start = index_to_position(out_index, a_strides, shape_size);
+  //步幅
+  const int step = a_strides[reduce_dim];
+  //需要归约的长度
+  const int length = a_shape[reduce_dim];
+  //active 代表当前 block 中参与归约的线程数，取 length 和 threads 的最小值
+  const int active = length < threads ? length : threads;
+
+  //归约长度超过线程数时，线程需要循环处理多个元素
+  if (tid < active)
+  {
+    float partial = a_storage[input_start + tid * step];
+    for (int i = tid + threads; i < length; i += threads)
+    {
+      partial = fn(fn_id, partial, a_storage[input_start + i * step]);
+    }
+    cache[tid] = partial;
+  }
+  __syncthreads();
+  
+  for (int s = 1; s < active; s *= 2)
+  {
+    if (tid % (2 * s) == 0 && tid + s < active)
+    {
+      cache[tid] = fn(fn_id, cache[tid], cache[tid + s]);
+    }
+    __syncthreads();
+  }
+
+  if (tid == 0)
+  {
+    float result = reduce_value;
+    if (active > 0)
+    {
+      result = fn(fn_id, result, cache[0]);
+    }
+    const int output_position = index_to_position(out_index, out_strides, shape_size);
+    out[output_position] = result;
+  }
   /// END HW1_3
 }
 
@@ -724,7 +764,9 @@ extern "C"
 
     // 启动 CUDA 核函数。
     int threadsPerBlock = 32;
-    int blocksPerGrid = (out_size + threadsPerBlock - 1) / threadsPerBlock;
+    // int blocksPerGrid = (out_size + threadsPerBlock - 1) / threadsPerBlock;
+    // 树形归约的方式，block 数量设置为输出元素数量
+    int blocksPerGrid = out_size;
     reduceKernel<<<blocksPerGrid, threadsPerBlock>>>(
         d_out, d_out_shape, d_out_strides, out_size,
         d_a, d_a_shape, d_a_strides,

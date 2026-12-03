@@ -122,7 +122,6 @@ class CudaKernelOps(TensorOps):
             lib.tensorZip.restype = None
 
             # BEGIN HW1_2
-            # TODO
             # 1. 调用 CUDA 共享库中的 tensorZip。
             lib.tensorZip(
                 out._tensor._storage,
@@ -177,10 +176,20 @@ class CudaKernelOps(TensorOps):
             lib.tensorReduce.restype = None
 
             # BEGIN HW1_3
-            # TODO
             # 1. 调用 CUDA 共享库中的 tensorReduce。
-            
-            raise NotImplementedError("Reduce Function Not Implemented Yet")
+            lib.tensorReduce(
+                out._tensor._storage,
+                out._tensor.shape.astype(np.int32),
+                out._tensor.strides.astype(np.int32),
+                out._tensor.size,
+                a._tensor._storage,
+                a._tensor.shape.astype(np.int32),
+                a._tensor.strides.astype(np.int32),
+                dim,
+                reduce_value,
+                len(a._tensor.shape),
+                fn_id
+            )
             # END HW1_3
             
             return out
