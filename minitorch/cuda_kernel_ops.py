@@ -254,10 +254,19 @@ class CudaKernelOps(TensorOps):
         assert len(b._tensor._strides) == 3
 
         # BEGIN HW1_4
-        # TODO
-        # 1. 调用 CUDA 共享库中的 MatrixMultiply。
-
-        raise NotImplementedError("Matrix Multiply Function Not Implemented Yet")
+        batch, m, p = out.shape
+        lib.MatrixMultiply(
+            out._tensor._storage,
+            out._tensor._shape.astype(np.int32),
+            out._tensor._strides.astype(np.int32),
+            a._tensor._storage,
+            a._tensor._shape.astype(np.int32),
+            a._tensor._strides.astype(np.int32),
+            b._tensor._storage,
+            b._tensor._shape.astype(np.int32),
+            b._tensor._strides.astype(np.int32),
+            batch, m, p,
+        )
         # END HW1_4
         
         # 如果为二维输入临时添加了批次维度，就去掉这一维。
