@@ -511,17 +511,43 @@ __global__ void MatrixMultiplyKernel(
   int b_batch_stride = b_shape[0] > 1 ? b_strides[0] : 0;
 
   /// BEGIN HW1_4
-  /// TODO
-  // 提示
-  // 1. 算出当前 Block 负责的输出矩阵位置的行号和列号。
-  // 2. 算出当前线程将写入的输出位置。
-  // 3. 依次遍历两个输入矩阵的分块，把数据读入共享内存。
-  // 4. 同步块内线程，确保所有线程都可以读取已经装入共享内存的数据。
-  // 5. 计算当前线程块负责的输出分块。
-  // 6. 同步块内线程，确保所有线程都已完成 (row, col) 对应输出分块的计算。
-  // 7. 把结果写入全局内存。
+  // Grid 的 x、y 分别定位行块和列块，块内让相邻的 x 线程读取相邻列。
+  const int local_row = threadIdx.y;
+  const int local_col = threadIdx.x;
+  const int row = blockIdx.x * TILE + local_row;
+  const int col = blockIdx.y * TILE + local_col;
+  const int n = a_shape[2];
+  // 固定 A 的行和 B 的列，每轮只沿公共维度移动。
+  const int a_start = batch * a_batch_stride + row * a_strides[1];
+  const int b_start = batch * b_batch_stride + col * b_strides[2];
+  float sum = 0.0f;
 
-  assert(false && "Not Implemented");
+  for (int start = 0; start < n; start += TILE)
+  {
+    // 边缘分块越界的位置补零，所有线程都参与加载和同步。
+    const int a_col = start + local_col;
+    const int b_row = start + local_row;
+    a_shared[local_row][local_col] = (row < out_shape[1] && a_col < n)
+        ? a_storage[a_start + a_col * a_strides[2]]
+        : 0.0f;
+    b_shared[local_row][local_col] = (b_row < n && col < out_shape[2])
+        ? b_storage[b_start + b_row * b_strides[1]]
+        : 0.0f;
+    __syncthreads();
+
+    for (int k = 0; k < TILE; ++k)
+    {
+      sum += a_shared[local_row][k] * b_shared[k][local_col];
+    }
+    // 等所有线程读完本轮数据，再覆盖共享内存。
+    __syncthreads();
+  }
+
+  if (row < out_shape[1] && col < out_shape[2])
+  {
+    const int out_index[] = {batch, row, col};
+    out[index_to_position(out_index, out_strides, 3)] = sum;
+  }
   /// END HW1_4
 }
 
